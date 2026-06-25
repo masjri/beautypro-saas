@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String
+  phone         String?
+  businessName  String?   @map("business_name")
+  role          String    @default("owner") // owner | staff
+  workspaceId   Int?      @map("workspace_id")
+  permissions   Json      @default("[]")
+  avatarUrl     String?   @map("avatar_url")
+  referralCode  String?   @unique @map("referral_code")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime? @updatedAt @map("updated_at")
+
+  // Relations
+  workspace     User?     @relation("WorkspaceUsers", fields: [workspaceId], references: [id])
+  staff         User[]    @relation("WorkspaceUsers")
+  settings      Settings?
+  services      Service[]
+  bookings      Booking[] @relation("UserBookings")
+  assignedBookings Booking[] @relation("StaffBookings")
+  clients       Client[]
+  invoices      Invoice[]
+  payments      Payment[]
+  products      Product[]
+  expenses      Expense[]
+  portfolio     Portfolio?
+  portfolioItems PortfolioItem[]
+  calendarBlocks CalendarBlock[]
+  subscription  Subscription?
+  notifications Notification[]
+  helpTickets   HelpTicket[]
+  activityLogs  ActivityLog[]
+
+  @@map("users")
+}
+
+model Settings {
+  userId              Int      @id @map("user_id")
+  user                User     @relation(fields: [userId], references: [id])
+  businessName        String?  @map("business_name")
+  bookingSlug         String?  @unique @map("booking_slug")
+  portfolioSlug       String?  @unique @map("portfolio_slug")
+  portfolioDescription String? @map("portfolio_description")
+  bio                 String?
+  yearsExperience     String?  @map("years_experience")
+  clientsCount        String?  @map("clients_count")
+  rating              String?
+  instagram           String?
+  tiktok              String?
+  whatsapp            String?
+  logoUrl             String?  @map("logo_url")
+  address             String?
+  latitude            Decimal? @db.Decimal(10, 7)
+  longitude           Decimal? @db.Decimal(10, 7)
+  serviceRadiusKm     Int      @default(10) @map("service_radius_km")
+  travelFeePerKm      Int      @default(3000) @map("travel_fee_per_km")
+  minHomeServiceFee   Int      @default(25000) @map("min_home_service_fee")
+  acceptHomeService   Boolean  @default(true) @map("accept_home_service")
+  acceptStudio        Boolean  @default(true) @map("accept_studio")
+  bankName            String?  @map("bank_name")
+  bankAccountNumber   String?  @map("bank_account_number")
+  bankAccountName     String?  @map("bank_account_name")
+  bank2Name           String?  @map("bank2_name")
+  bank2AccountNumber  String?  @map("bank2_account_number")
+  bank2AccountName    String?  @map("bank2_account_name")
+  ewalletName         String?  @map("ewallet_name")
+  ewalletNumber       String?  @map("ewallet_number")
+  defaultPdfTemplate  String   @default("Elegant") @map("default_pdf_template")
+  invoiceRules        String?  @map("invoice_rules")
+  bufferMinutes       Int      @default(30) @map("buffer_minutes")
+  cancellationPolicy  String?  @map("cancellation_policy")
+  depositPercentage   Int      @default(30) @map("deposit_percentage")
+
+  @@map("settings")
+}
+
+model Service {
+  id            String    @id @default(uuid())
+  userId        Int       @map("user_id")
+  user          User      @relation(fields: [userId], references: [id])
+  name          String
+  category      String?   // eyelash | nail_art | brow | lash_lift | pedicure
+  description   String?
+  price         Decimal   @db.Decimal(12, 2)
+  durationMin   Int       @map("duration_min")
+  isHomeService Boolean   @default(true) @map("is_home_service")
+  isStudio      Boolean   @default(true) @map("is_studio")
+  maxDaily      Int?      @map("max_daily")
+  photoUrl      String?   @map("photo_url")
+  isDeleted     Boolean   @default(false) @map("is_deleted")
+  updatedAt     DateTime? @updatedAt @map("updated_at")
+
+  bookings      Booking[]
+
+  @@map("services")
+}
+
+model Booking {
+  id                String    @id @default(uuid())
+  userId            Int       @map("user_id")
+  user              User      @relation("UserBookings", fields: [userId], references: [id])
+  clientName        String    @map("client_name")
+  clientPhone       String?   @map("client_phone")
+  clientAddress     String?   @map("client_address")
+  clientLatitude    Decimal?  @map("client_latitude") @db.Decimal(10, 7)
+  clientLongitude   Decimal?  @map("client_longitude") @db.Decimal(10, 7)
+  date              DateTime  @db.Date
+  timeStart         DateTime  @map("time_start") @db.Time()
+  timeEnd           DateTime? @map("time_end") @db.Time()
+  serviceName       String?   @map("service_name")
+  serviceId         String?   @map("service_id")
+  service           Service?  @relation(fields: [serviceId], references: [id])
+  price             Decimal?  @db.Decimal(12, 2)
+  travelFee         Decimal?  @default(0) @map("travel_fee") @db.Decimal(12, 2)
+  totalPrice        Decimal?  @map("total_price") @db.Decimal(12, 2)
+  type              String    @default("studio") // studio | home_service
+  status            String    @default("pending") // pending | confirmed | in_progress | done | cancelled | no_show
+  notes             String?
+  staffId           Int?      @map("staff_id")
+  staff             User?     @relation("StaffBookings", fields: [staffId], references: [id])
+  depositAmount     Decimal?  @default(0) @map("deposit_amount") @db.Decimal(12, 2)
+  depositPaid       Boolean   @default(false) @map("deposit_paid")
+  cancellationReason String?  @map("cancellation_reason")
+  isDeleted         Boolean   @default(false) @map("is_deleted")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime? @updatedAt @map("updated_at")
+
+  invoices          Invoice[]
+  payments          Payment[]
+
+  @@map("bookings")
+}
+
+model Client {
+  id            String    @id @default(uuid())
+  userId        Int       @map("user_id")
+  user          User      @relation(fields: [userId], references: [id])
+  name          String
+  phone         String?
+  email         String?
+  address       String?
+  latitude      Decimal?  @db.Decimal(10, 7)
+  longitude     Decimal?  @db.Decimal(10, 7)
+  notes         String?
+  totalVisits   Int       @default(0) @map("total_visits")
+  totalSpent    Decimal?  @default(0) @map("total_spent") @db.Decimal(14, 2)
+  lastVisit     DateTime? @map("last_visit") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("clients")
+}
+
+model Invoice {
+  id            String    @id @default(uuid())
+  userId        Int       @map("user_id")
+  user          User      @relation(fields: [userId], references: [id])
+  bookingId     String?   @map("booking_id")
+  booking       Booking?  @relation(fields: [bookingId], references: [id])
+  clientName    String?   @map("client_name")
+  clientPhone   String?   @map("client_phone")
+  clientAddress String?   @map("client_address")
+  items         Json      // [{name, price, qty, duration}]
+  subtotal      Decimal?  @db.Decimal(12, 2)
+  travelFee     Decimal?  @default(0) @map("travel_fee") @db.Decimal(12, 2)
+  discount      Decimal?  @default(0) @db.Decimal(12, 2)
+  total         Decimal?  @db.Decimal(12, 2)
+  status        String    @default("unpaid") // unpaid | partial | paid
+  pdfTemplate   String?   @map("pdf_template")
+  paymentMethod String?   @map("payment_method")
+  paymentDate   DateTime? @map("payment_date") @db.Date
+  notes         String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  payments      Payment[]
+
+  @@map("invoices")
+}
+
+model Payment {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  invoiceId   String?   @map("invoice_id")
+  invoice     Invoice?  @relation(fields: [invoiceId], references: [id])
+  bookingId   String?   @map("booking_id")
+  booking     Booking?  @relation(fields: [bookingId], references: [id])
+  amount      Decimal   @db.Decimal(12, 2)
+  method      String?   // cash | transfer | qris | ewallet
+  reference   String?
+  date        DateTime  @db.Date
+  notes       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("payments")
+}
+
+model Product {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  name        String
+  category    String?   // serum | tools | nail_polish | accessories
+  price       Decimal   @db.Decimal(12, 2) // harga jual
+  cost        Decimal?  @db.Decimal(12, 2) // harga modal
+  stock       Int       @default(0)
+  minStock    Int       @default(5) @map("min_stock")
+  photoUrl    String?   @map("photo_url")
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  updatedAt   DateTime? @updatedAt @map("updated_at")
+
+  @@map("products")
+}
+
+model Expense {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  name        String
+  amount      Decimal   @db.Decimal(12, 2)
+  category    String?   // materials | transport | rent | tools | marketing | other
+  date        DateTime  @db.Date
+  notes       String?
+  receiptUrl  String?   @map("receipt_url")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("expenses")
+}
+
+model Portfolio {
+  userId        Int      @id @map("user_id")
+  user          User     @relation(fields: [userId], references: [id])
+  slug          String   @unique
+  description   String?
+  profilePhoto  String?  @map("profile_photo")
+  coverPhoto    String?  @map("cover_photo")
+  customConfig  Json?    @map("custom_config")
+  updatedAt     DateTime? @updatedAt @map("updated_at")
+
+  items         PortfolioItem[]
+
+  @@map("portfolios")
+}
+
+model PortfolioItem {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  portfolioUserId Int?  @map("portfolio_user_id")
+  portfolio   Portfolio? @relation(fields: [portfolioUserId], references: [userId])
+  title       String?
+  category    String?   // eyelash | nail_art | brow
+  photoUrl    String
+  description String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("portfolio_items")
+}
+
+model CalendarBlock {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  date        DateTime  @db.Date
+  timeStart   DateTime? @map("time_start") @db.Time()
+  timeEnd     DateTime? @map("time_end") @db.Time()
+  reason      String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("calendar_blocks")
+}
+
+model Subscription {
+  userId              Int      @id @map("user_id")
+  user                User     @relation(fields: [userId], references: [id])
+  plan                String   @default("free") // free | pro
+  isTrialActive       Boolean  @default(true) @map("is_trial_active")
+  trialExpiresAt      DateTime? @map("trial_expires_at")
+  expiresAt           DateTime? @map("expires_at")
+  paymentProvider     String   @default("midtrans") @map("payment_provider")
+  cancelAtPeriodEnd   Boolean  @default(false) @map("cancel_at_period_end")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@map("subscriptions")
+}
+
+model Notification {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  type        String    // booking | payment | reminder | system
+  title       String
+  message     String?
+  isRead      Boolean   @default(false) @map("is_read")
+  data        Json?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("notifications")
+}
+
+model HelpTicket {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  subject     String
+  message     String
+  status      String    @default("open") // open | replied | closed
+  adminReply  String?   @map("admin_reply")
+  userRead    Boolean   @default(false) @map("user_read")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("help_tickets")
+}
+
+model ActivityLog {
+  id          String    @id @default(uuid())
+  userId      Int       @map("user_id")
+  user        User      @relation(fields: [userId], references: [id])
+  action      String
+  entity      String?   // booking | invoice | service | etc
+  entityId    String?   @map("entity_id")
+  details     String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("activity_logs")
+}
