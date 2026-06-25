@@ -82,8 +82,8 @@ export default function MemberBookingPage() {
       const bookingData = {
         id: crypto.randomUUID(),
         userId: 1,
-        clientName: user.name,
-        clientPhone: user.phone || '',
+        clientName: user.user_metadata?.name || user.email?.split('@')[0] || 'Member',
+        clientPhone: user.user_metadata?.phone || '',
         clientEmail: user.email,
         clientAddress: bookingType === 'home_service' ? form.clientAddress : null,
         date: form.date,
@@ -312,10 +312,10 @@ export default function MemberBookingPage() {
             <div className="bg-white rounded-xl border border-gray-100 p-4 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-600">
-                  {user.name?.charAt(0)?.toUpperCase()}
+                  {user.user_metadata?.name?.charAt(0)?.toUpperCase()}
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{user.name}</p>
+                  <p className="text-sm font-medium text-gray-900">{user.user_metadata?.name}</p>
                   <p className="text-xs text-gray-500">{user.email}</p>
                 </div>
               </div>
